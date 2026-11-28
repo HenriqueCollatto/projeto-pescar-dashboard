@@ -35,6 +35,7 @@ from pescar.charts import (  # noqa: E402
 from pescar.analysis import annual_summary, common_units, filter_records  # noqa: E402
 from pescar.geography import aggregate_flows, distance_summary, read_neighborhood_coordinates  # noqa: E402
 from pescar.locations import location_audit, review_suggestions  # noqa: E402
+from pescar.private_data import PrivateDataError, fetch_private_snapshot  # noqa: E402
 from pescar.etl import (  # noqa: E402
     SpreadsheetValidationError,
     combine_incremental,
@@ -84,19 +85,24 @@ def authenticate() -> bool:
 
 
 @st.cache_data(show_spinner="Carregando a base histórica...")
-def load_base(version: int) -> pd.DataFrame:
-    return load_dashboard_baseline(BASELINE_PATH)
+def load_base(path: str, version: int) -> pd.DataFrame:
+    return load_dashboard_baseline(path)
 
 
 @st.cache_data
-def load_geocodes(version: int) -> pd.DataFrame:
-    return read_neighborhood_coordinates(GEOCODES_PATH)
+def load_geocodes(path: str, version: int) -> pd.DataFrame:
+    return read_neighborhood_coordinates(Path(path))
 
 
 @st.cache_data
-def load_geo_table(name: str, version: int) -> pd.DataFrame:
-    path = DATA_DIR / name
+def load_geo_table(path: str, version: int) -> pd.DataFrame:
+    path = Path(path)
     return pd.read_csv(path) if path.exists() else pd.DataFrame()
+
+
+@st.cache_resource(ttl=900, show_spinner="Carregando a base privada...")
+def load_private_snapshot(repository: str, ref: str, token: str, destination: str) -> Path:
+    return fetch_private_snapshot(repository, ref, token, Path(destination))
 
 
 def format_int(value: float | int) -> str:
@@ -289,11 +295,27 @@ def coverage_table(data: pd.DataFrame) -> pd.DataFrame:
 if not authenticate():
     st.stop()
 
+try:
+    private_settings = st.secrets.get("private_data")
+except FileNotFoundError:
+    private_settings = None
+if private_settings is not None:
+    try:
+        DATA_DIR = load_private_snapshot(
+            str(private_settings.get("repository", "")), str(private_settings.get("ref", "main")),
+            str(private_settings.get("token", "")), str(DATA_DIR / "snapshots"),
+        )
+    except PrivateDataError as error:
+        st.error(str(error))
+        st.stop()
+    BASELINE_PATH = DATA_DIR / "inscricoes_dashboard.csv"
+    GEOCODES_PATH = DATA_DIR / "geocodificacao_bairros_validada.csv"
+
 if not BASELINE_PATH.exists():
     st.info("Nenhuma base privada configurada. Consulte o README e defina PESCAR_DATA_DIR no servidor. Os dados reais não fazem parte deste repositório público.")
     st.stop()
 
-base = load_base(BASELINE_PATH.stat().st_mtime_ns)
+base = load_base(str(BASELINE_PATH), BASELINE_PATH.stat().st_mtime_ns)
 data, upload_messages = integrate_uploads(base)
 filtered, filters = apply_filters(data)
 
@@ -422,11 +444,11 @@ with geography_tab:
         if chosen_unit != "Todas as sedes":
             geo_data = filtered[filtered.unidade.eq(chosen_unit)]
 
-    geocodes = load_geocodes(GEOCODES_PATH.stat().st_mtime_ns if GEOCODES_PATH.exists() else 0)
+    geocodes = load_geocodes(str(GEOCODES_PATH), GEOCODES_PATH.stat().st_mtime_ns if GEOCODES_PATH.exists() else 0)
     unit_path = DATA_DIR / "geocodificacao_unidades.csv"
     city_path = DATA_DIR / "geocodificacao_cidades.csv"
-    unit_coords = load_geo_table(unit_path.name, unit_path.stat().st_mtime_ns if unit_path.exists() else 0)
-    city_coords = load_geo_table(city_path.name, city_path.stat().st_mtime_ns if city_path.exists() else 0)
+    unit_coords = load_geo_table(str(unit_path), unit_path.stat().st_mtime_ns if unit_path.exists() else 0)
+    city_coords = load_geo_table(str(city_path), city_path.stat().st_mtime_ns if city_path.exists() else 0)
     flows = aggregate_flows(geo_data, geocodes, unit_coords, level=level, cities=city_coords)
     if flows.empty:
         st.info("Não há localidades válidas neste recorte. Os registros continuam disponíveis nas demais análises.")
