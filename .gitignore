@@ -1,0 +1,32 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+.aws/
+.agents/
+.codex/
+
+# Bases, uploads e artefatos individuais nunca devem entrar no Git público.
+data/*
+!data/reference/
+data/reference/*
+!data/reference/municipios.csv
+!data/reference/bairros_aliases.csv
+*.xlsx
+*.xls
+*.xlsm
+*.parquet
+*.csv
+!data/reference/municipios.csv
+!data/reference/bairros_aliases.csv
+*.ipynb
+*.html
+*.pdf
+
+# Somente o logo institucional revisado é distribuído.
+assets/*
+!assets/pescar-50-anos.png
