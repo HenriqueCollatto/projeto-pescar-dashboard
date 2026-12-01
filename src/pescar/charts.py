@@ -358,8 +358,9 @@ def age_small_multiples(data: pd.DataFrame, units: list[str]) -> go.Figure:
         for age in ages:
             rows.append({"Sede": unit, "Ano": str(int(year)), "Idade": age,
                          "Percentual": 100 * counts.get(age, 0) / len(group), "Respostas válidas": len(group)})
+    facet_rows = max(1, int(np.ceil(len(units) / 3)))
     fig = px.area(pd.DataFrame(rows), x="Idade", y="Percentual", color="Ano", facet_col="Sede", facet_col_wrap=3,
-                  facet_row_spacing=.14, color_discrete_sequence=YEAR_COLORS,
+                  facet_row_spacing=min(.14, .28 / facet_rows), color_discrete_sequence=YEAR_COLORS,
                   category_orders={"Sede": units}, hover_data=["Respostas válidas"],
                   title="Perfil etário por sede — mesma escala, percentual de respostas válidas")
     fig.for_each_annotation(lambda annotation: annotation.update(text=annotation.text.replace("Sede=", "")))

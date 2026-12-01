@@ -48,3 +48,13 @@ def test_small_multiples_share_a_scale_that_contains_every_age_percentage():
     assert figure.layout.yaxis.range[1] >= peak
     assert figure.layout.yaxis2.range == figure.layout.yaxis.range
     assert figure.layout.yaxis.matches is None
+
+
+def test_small_multiples_can_display_all_29_units_without_invalid_row_spacing():
+    units = [f"Sede {index:02d}" for index in range(29)]
+    data = pd.DataFrame({"unidade": units, "ano_processo": [2026] * 29,
+                         "idade_cadastro": [17] * 29})
+    figure = age_small_multiples(data, units)
+    assert len(figure.data) == 29
+    domains = [figure.layout[f"yaxis{index or ''}"].domain for index in [0, *range(2, 31)]]
+    assert all(0 <= low < high <= 1 for low, high in domains)
