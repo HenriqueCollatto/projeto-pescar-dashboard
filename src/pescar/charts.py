@@ -119,13 +119,13 @@ def income_household_box(data: pd.DataFrame) -> go.Figure:
         visible,
         x="Pessoas no domicílio",
         y="renda_per_capita",
-        points=False,
+        points="outliers",
         color_discrete_sequence=[COLORS["primary"]],
         labels={"renda_per_capita": "Renda per capita (R$)"},
         title="Renda per capita por tamanho do domicílio",
     )
     fig.add_annotation(
-        text="Escala visual limitada ao percentil 99; filtros e indicadores usam todos os valores válidos.",
+        text="Pontos: outliers. Escala inicial até o percentil 99; reduza o zoom para ver os extremos.<br>As estatísticas usam todos os valores válidos.",
         xref="paper",
         yref="paper",
         x=0,
@@ -133,10 +133,11 @@ def income_household_box(data: pd.DataFrame) -> go.Figure:
         showarrow=False,
         font=dict(size=11, color=COLORS["muted"]),
     )
+    fig.update_traces(marker=dict(size=4, opacity=.65))
     if upper > 0:
         fig.update_yaxes(range=[0, float(upper)])
     fig.update_xaxes(categoryorder="array", categoryarray=[str(i) for i in range(1, 10)] + ["10 ou mais"])
-    return _layout(fig, height=480)
+    return _layout(fig, height=480).update_layout(margin_b=100)
 
 
 def housing_distribution(data: pd.DataFrame) -> go.Figure:
@@ -374,18 +375,23 @@ def age_small_multiples(data: pd.DataFrame, units: list[str]) -> go.Figure:
 def household_year_heatmap(data: pd.DataFrame) -> go.Figure:
     subset = data.dropna(subset=["pessoas_domicilio", "ano_processo"]).copy()
     if subset.empty:
-        return empty_figure("Sem composição familiar válida neste recorte.")
+        return empty_figure("Sem número de moradores válido neste recorte.")
     subset["Tamanho"] = subset["pessoas_domicilio"].map(lambda value: str(int(value)) if value < 6 else "6 ou mais")
     counts = pd.crosstab(subset["Tamanho"], subset["ano_processo"]).reindex(["1", "2", "3", "4", "5", "6 ou mais"], fill_value=0)
     percentages = counts.div(counts.sum(axis=0), axis=1) * 100
+    labels = percentages.map(lambda value: f"{value:.1f}%".replace(".", ","))
     fig = go.Figure(go.Heatmap(z=percentages.to_numpy(), x=[str(int(year)) for year in counts.columns], y=counts.index,
                                customdata=counts.to_numpy(), colorscale=[[0, "#EDF3FA"], [1, COLORS["primary"]]],
-                               texttemplate="%{z:.1f}%", colorbar=dict(title="% do ano"),
-                               hovertemplate="%{x}<br>%{y} moradores<br>%{customdata} inscrições<br>%{z:.1f}% das respostas válidas<extra></extra>"))
-    fig.update_layout(title="Composição familiar entre os anos")
-    fig.update_xaxes(title="Ano", type="category")
-    fig.update_yaxes(title="Pessoas no domicílio", autorange="reversed")
-    return _layout(fig)
+                               zmin=0, xgap=3, ygap=3, text=labels.to_numpy(), texttemplate="%{text}",
+                               textfont=dict(size=14), colorbar=dict(title="% no ano", ticksuffix="%", thickness=16),
+                               hovertemplate="Ano: %{x}<br>%{y} moradores<br>%{customdata} inscrições<br>%{text} das respostas válidas<extra></extra>"))
+    fig.update_layout(title="Número de moradores por domicílio, por ano")
+    fig.update_xaxes(title="Ano", type="category", showgrid=False, tickfont=dict(size=13))
+    # Os rótulos numéricos e "6 ou mais" devem ocupar faixas categóricas iguais.
+    fig.update_yaxes(title="Pessoas no domicílio", type="category", categoryorder="array",
+                     categoryarray=counts.index.tolist(), autorange="reversed", showgrid=False,
+                     tickmode="array", tickvals=counts.index.tolist(), tickfont=dict(size=13))
+    return _layout(fig, height=380)
 
 
 def income_year_box(data: pd.DataFrame) -> go.Figure:
@@ -393,9 +399,10 @@ def income_year_box(data: pd.DataFrame) -> go.Figure:
     if subset.empty:
         return empty_figure("Sem renda válida neste recorte.")
     subset["Ano"] = subset["ano_processo"].astype(int).astype(str)
-    fig = px.box(subset, x="Ano", y="renda_per_capita", color="Ano", points=False,
+    fig = px.box(subset, x="Ano", y="renda_per_capita", color="Ano", points="outliers",
                  color_discrete_sequence=YEAR_COLORS, labels={"renda_per_capita": "Renda per capita (R$)"},
                  title="Distribuição da renda entre os anos")
+    fig.update_traces(marker=dict(size=4, opacity=.65))
     upper = float(subset["renda_per_capita"].quantile(.99))
     if upper > 0:
         fig.update_yaxes(range=[0, upper])

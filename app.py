@@ -401,12 +401,10 @@ with units_tab:
         totals = [len(comparable[comparable.ano_processo.eq(year)]) for year in [years[0], years[-1]]]
         if totals[0]:
             st.caption(f"Neste conjunto de sedes: {format_int(totals[0])} → {format_int(totals[1])} inscrições ({100 * (totals[1] / totals[0] - 1):+.1f}%).")
-    left, right = st.columns(2)
-    with left:
-        st.plotly_chart(household_year_heatmap(comparable), width="stretch", theme=None)
-    with right:
-        st.plotly_chart(income_year_box(comparable), width="stretch", theme=None)
-    st.caption("Composição familiar: percentuais entre respostas válidas de cada ano. Renda: estatísticas com todos os valores válidos; somente o eixo é limitado ao percentil 99.")
+    st.plotly_chart(household_year_heatmap(comparable), width="stretch", theme=None)
+    st.caption("Cada coluna representa um ano e soma 100% das respostas válidas sobre moradores. Azul mais escuro indica maior percentual; a última faixa reúne domicílios com 6 ou mais pessoas.")
+    st.plotly_chart(income_year_box(comparable), width="stretch", theme=None)
+    st.caption("Renda: pontos indicam outliers; escala inicial até o percentil 99, com todos os valores válidos nas estatísticas. Reduza o zoom para ver os extremos.")
     available_units = sorted(comparable.unidade.unique())
     defaults = comparable.unidade.value_counts().head(6).index.tolist()
     chosen_units = st.multiselect("Sedes para comparar o perfil etário", available_units, default=defaults, key="age_facets")
@@ -491,7 +489,6 @@ with profile_tab:
     with right:
         st.plotly_chart(housing_distribution(filtered), width="stretch", theme=None)
     st.caption("A renda per capita já divide a renda pelo número de moradores. O gráfico descreve distribuições; não estabelece que o tamanho da família cause a diferença de renda.")
-    st.plotly_chart(household_year_heatmap(filtered), width="stretch", theme=None, key="household_profile")
 
 with inclusion_tab:
     st.subheader("Qual experiência profissional os inscritos declaram?")
